@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>金句 · 每日一言</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Nav -->
+  <nav class="nav">
+    <div class="nav-logo"><span>·</span> 金句</div>
+    <div class="nav-tabs">
+      <a class="nav-tab active" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        首页
+      </a>
+      <a class="nav-tab" href="favorites.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+        收藏
+      </a>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="hero-label" id="dailyLabel">今日金句</div>
+
+    <!-- Hero quote card -->
+    <div class="quote-card" id="quoteCard">
+      <div class="quote-mark">"</div>
+      <p class="quote-text" id="quoteText"></p>
+      <div class="quote-meta">
+        <div class="quote-author-block">
+          <span class="quote-author" id="quoteAuthor"></span>
+          <span class="quote-source" id="quoteSource"></span>
+        </div>
+        <span class="quote-category-badge" id="quoteCategory"></span>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="quote-actions">
+      <button class="btn btn-next" id="btnNext" onclick="switchQuote()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+        换一条
+      </button>
+      <button class="btn btn-fav" id="btnFav" onclick="toggleCurrentFav()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" id="favIcon">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+        收藏
+      </button>
+    </div>
+
+    <!-- Dots -->
+    <div class="quote-counter" id="quoteDots"></div>
+
+    <!-- Browse -->
+    <div class="section-title">全部金句</div>
+    <div class="browse-grid" id="browseGrid"></div>
+  </main>
+</div>
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <a class="bottom-tab active" href="index.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </svg>
+    首页
+  </a>
+  <a class="bottom-tab" href="favorites.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+    </svg>
+    收藏
+  </a>
+</nav>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+  let currentIndex = 0;
+  let isDaily = true;
+
+  function getDailyIndex() {
+    const today = new Date();
+    const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
+    return dayOfYear % QUOTES.length;
+  }
+
+  function renderCard(quote, animate) {
+    const card = document.getElementById('quoteCard');
+    
+    function update() {
+      document.getElementById('quoteText').textContent = quote.text;
+      document.getElementById('quoteAuthor').textContent = '— ' + quote.author;
+      document.getElementById('quoteSource').textContent = quote.source;
+      document.getElementById('quoteCategory').textContent = quote.category;
+      updateFavBtn(quote.id);
+      updateDots();
+      updateBrowseActive();
+    }
+
+    if (animate) {
+      card.classList.add('fade-out');
+      setTimeout(() => {
+        card.classList.remove('fade-out');
+        card.classList.add('fade-in');
+        update();
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            card.classList.add('visible');
+          });
+        });
+        setTimeout(() => card.classList.remove('fade-in', 'visible'), 400);
+      }, 180);
+    } else {
+      update();
+    }
+  }
+
+  function updateFavBtn(id) {
+    const btn = document.getElementById('btnFav');
+    const icon = document.getElementById('favIcon');
+    const fav = isFavorite(id);
+    btn.classList.toggle('is-fav', fav);
+    btn.innerHTML = fav
+      ? `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" id="favIcon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>已收藏`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" id="favIcon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>收藏`;
+  }
+
+  function updateDots() {
+    const container = document.getElementById('quoteDots');
+    const visible = Math.min(QUOTES.length, 7);
+    let html = '';
+    for (let i = 0; i < visible; i++) {
+      html += `<div class="dot${i === currentIndex % visible ? ' active' : ''}" onclick="jumpTo(${i})"></div>`;
+    }
+    container.innerHTML = html;
+  }
+
+  function jumpTo(dotIdx) {
+    const group = Math.floor(currentIndex / 7);
+    currentIndex = group * 7 + dotIdx;
+    if (currentIndex >= QUOTES.length) currentIndex = QUOTES.length - 1;
+    isDaily = (currentIndex === getDailyIndex());
+    renderCard(QUOTES[currentIndex], true);
+    updateLabel();
+  }
+
+  function updateLabel() {
+    document.getElementById('dailyLabel').textContent = isDaily ? '今日金句' : `第 ${currentIndex + 1} 条 / 共 ${QUOTES.length} 条`;
+  }
+
+  function switchQuote() {
+    isDaily = false;
+    currentIndex = (currentIndex + 1) % QUOTES.length;
+    renderCard(QUOTES[currentIndex], true);
+    updateLabel();
+    renderBrowse();
+  }
+
+  function toggleCurrentFav() {
+    const quote = QUOTES[currentIndex];
+    const added = toggleFavorite(quote.id);
+    updateFavBtn(quote.id);
+    showToast(added ? '已加入收藏' : '已取消收藏');
+    renderBrowse();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function updateBrowseActive() {
+    document.querySelectorAll('.browse-item').forEach((el, i) => {
+      el.classList.toggle('active', i === currentIndex);
+    });
+  }
+
+  function renderBrowse() {
+    const grid = document.getElementById('browseGrid');
+    grid.innerHTML = QUOTES.map((q, i) => {
+      const fav = isFavorite(q.id);
+      return `<div class="browse-item${i === currentIndex ? ' active' : ''}" onclick="selectQuote(${i})">
+        <p class="browse-text">${q.text}</p>
+        <div class="browse-footer">
+          <span class="browse-author">— ${q.author}</span>
+          <button class="browse-fav-btn${fav ? ' is-fav' : ''}" onclick="event.stopPropagation();browseToggleFav(${q.id}, this)" title="${fav ? '取消收藏' : '收藏'}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+          </button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function selectQuote(idx) {
+    currentIndex = idx;
+    isDaily = (idx === getDailyIndex());
+    renderCard(QUOTES[idx], true);
+    updateLabel();
+    updateBrowseActive();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function browseToggleFav(id, btn) {
+    const added = toggleFavorite(id);
+    btn.classList.toggle('is-fav', added);
+    btn.querySelector('svg').setAttribute('fill', added ? 'currentColor' : 'none');
+    if (QUOTES[currentIndex].id === id) updateFavBtn(id);
+    showToast(added ? '已加入收藏' : '已取消收藏');
+  }
+
+  // Init
+  currentIndex = getDailyIndex();
+  renderCard(QUOTES[currentIndex], false);
+  renderBrowse();
+  updateDots();
+</script>
+</body>
+</html>
